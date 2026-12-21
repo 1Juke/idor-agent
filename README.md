@@ -7,16 +7,18 @@
                                /____/
 ```
 
-# Agentic IDOR Finder
+# idor-agent
 
-A small, scoped proof-of-concept showing how an AI agent can **find and validate an
-access-control (IDOR) vulnerability**, then **write up the finding** - the way modern
-agentic penetration-testing workflows operate: probe systematically, validate a
-finding with evidence, and report.
+A small, scoped proof of concept in Python. It runs a **scripted access-control (IDOR)
+test** against my own lab, checks the result with evidence, and uses the Claude API to
+**write up the finding**.
+
+The test steps are fixed in code. The language model does not choose the tests or decide
+whether the flaw exists: it only turns the results into a written finding, which I review
+myself.
 
 It is built and run against my own self-hosted [Kanboard](https://kanboard.org/)
-instance, and demonstrates a real broken-object-level-authorization flaw on a
-state-changing endpoint.
+instance, and reproduces a known, published vulnerability (CVE-2026-58660).
 
 ---
 
@@ -57,7 +59,7 @@ cannot even read into a project they control.
 
 ## How it works
 
-The agent chains five stages, mirroring an agentic pentest workflow:
+The script runs five fixed stages:
 
 ```
   TARGET
@@ -80,7 +82,7 @@ The agent chains five stages, mirroring an agentic pentest workflow:
 └───────┬───────┘
         ▼
 ┌───────────────┐   send the raw findings to Claude
-│ 5. AI analysis│   → generates a written vulnerability finding
+│ 5. AI write-up│   → generates a written vulnerability finding
 └───────────────┘
 ```
 
@@ -95,7 +97,7 @@ The agent chains five stages, mirroring an agentic pentest workflow:
    `201` write against a `403` read is the IDOR.
 4. **Direction analysis** - attempts a write to a project the user is not a member of.
    The resulting `403` proves the flaw is one-directional.
-5. **AI analysis** - sends the structured observations to the Anthropic Claude API,
+5. **AI write-up** - sends the structured observations to the Anthropic Claude API,
    which returns a written finding (title, severity with a CVSS vector, description,
    impact, remediation).
 
@@ -105,7 +107,7 @@ The agent chains five stages, mirroring an agentic pentest workflow:
 
 | File | Purpose |
 |---|---|
-| `agent.py` | The agent: scope guard, recon, validation, direction analysis, AI write-up. |
+| `agent.py` | The main script: scope guard, recon, validation, direction analysis, AI write-up. |
 | `reset.py` | Lab utility. Restores the moved task to its original project using **admin** credentials - because the low-privilege user deliberately cannot (that is the access control working). Models the setup/teardown step of a real test. |
 | `.env` *(not committed)* | `KB_SID` (low-priv session), `ADMIN_SID` (admin session for reset), `ANTHROPIC_API_KEY`. |
 | `.gitignore` | Keeps `.env` and `__pycache__/` out of version control. |
@@ -133,7 +135,7 @@ Then:
 
 ```bash
 python reset.py    # put the lab in a known clean state
-python agent.py    # run the agent
+python agent.py    # run the test
 ```
 
 ---
@@ -161,6 +163,10 @@ High (CVSS 3.1: AV:N/AC:L/PR:L/UI:N/S:C/C:N/I:H/A:N)
 ...
 ```
 
+The CVSS vector above is the model's own output, and it does not match the published one
+for CVE-2026-58660 (8.1, `AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H`). This is why the write-up
+needs a manual review.
+
 ---
 
 ## Safety features
@@ -178,11 +184,11 @@ This is an intentionally small proof-of-concept, not a production scanner.
 
 - Scoped to **one vulnerability class** (access-control / IDOR) and one endpoint.
 - Authentication uses pre-captured session cookies rather than a full login flow.
-- The AI analysis is a single-shot summary of status codes; it does not yet parse the
+- The AI write-up is a single-shot summary of status codes; it does not yet parse the
   response bodies or confirm the state change programmatically.
 - Future work: automate login, generalize the probe to other endpoints and verbs,
-  parse response bodies for richer evidence, and have the agent propose and test its
-  own next hypotheses.
+  parse response bodies for richer evidence, and let the model propose the next test
+  itself, which would make the tool actually agentic.
 
 ---
 
