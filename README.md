@@ -97,9 +97,9 @@ The script runs five fixed stages:
    `201` write against a `403` read is the IDOR.
 4. **Direction analysis** - attempts a write to a project the user is not a member of.
    The resulting `403` proves the flaw is one-directional.
-5. **AI write-up** - sends the structured observations to the Anthropic Claude API,
-   which returns a written finding (title, severity with a CVSS vector, description,
-   impact, remediation).
+5. **AI write-up** - sends the raw HTTP status codes (not pre-written verdicts) to
+   the Anthropic Claude API, which returns a written finding (title, severity with a
+   CVSS vector, description, impact, remediation).
 
 ---
 
@@ -110,20 +110,22 @@ The script runs five fixed stages:
 | `agent.py` | The main script: scope guard, recon, validation, direction analysis, AI write-up. |
 | `reset.py` | Lab utility. Restores the moved task to its original project using **admin** credentials - because the low-privilege user deliberately cannot (that is the access control working). Models the setup/teardown step of a real test. |
 | `.env` *(not committed)* | `KB_SID` (low-priv session), `ADMIN_SID` (admin session for reset), `ANTHROPIC_API_KEY`. |
+| `.env.example` | Template for `.env`, with empty values. |
+| `requirements.txt` | Pinned dependencies. |
 | `.gitignore` | Keeps `.env` and `__pycache__/` out of version control. |
+| `LICENSE` | MIT. |
 
 ---
 
 ## Running it
 
-Prerequisites: Python 3, a local Kanboard instance, and the packages
-`requests`, `python-dotenv`, and `anthropic`.
+Prerequisites: Python 3 and a local Kanboard instance.
 
 ```bash
-pip install requests python-dotenv anthropic
+pip install -r requirements.txt
 ```
 
-Create a `.env` file (never commit it):
+Create a `.env` file (copy `.env.example`; never commit the real `.env`):
 
 ```
 KB_SID="<low-privilege user session cookie>"
@@ -189,6 +191,10 @@ This is an intentionally small proof-of-concept, not a production scanner.
 - Future work: automate login, generalize the probe to other endpoints and verbs,
   parse response bodies for richer evidence, and let the model propose the next test
   itself, which would make the tool actually agentic.
+
+This project was an early proof of concept for AI-assisted security reporting. Its
+limitations motivated [SecFlow](https://github.com/1Juke/secflow), which adds an MCP
+server, structured tooling, human verification and a reliability evaluation.
 
 ---
 
